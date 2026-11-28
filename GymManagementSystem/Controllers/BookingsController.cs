@@ -1,5 +1,6 @@
 using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.BookingViewModels;
+using GymManagementSystem.BLL.ViewModels.SessionViewModels;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -18,15 +19,42 @@ namespace GymManagementSystem.PL.Controllers
 
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
-      => View(await _bookingService.GetAllSessionsAsync(cancellationToken));
+        {
+            var result = await _bookingService.GetAllSessionsAsync(cancellationToken);
+            if (!result.Success)
+            {
+                TempData["ErrorMessage"] = result.Error ?? "Failed to load sessions.";
+                return View(Array.Empty<SessionViewModel>());
+            }
+
+            return View(result.Value ?? Array.Empty<SessionViewModel>());
+        }
 
         [HttpGet]
         public async Task<IActionResult> GetMembersForUpcomingSession(int id, CancellationToken cancellationToken)
-          => View(await _bookingService.GetMembersForUpcomingBySessionIdAsync(id, cancellationToken));
+        {
+            var result = await _bookingService.GetMembersForUpcomingBySessionIdAsync(id, cancellationToken);
+            if (!result.Success)
+            {
+                TempData["ErrorMessage"] = result.Error ?? "Failed to load session members.";
+                return View(Array.Empty<MemberForSessionViewModel>());
+            }
+
+            return View(result.Value ?? Array.Empty<MemberForSessionViewModel>());
+        }
 
         [HttpGet]
         public async Task<IActionResult> GetMembersForOngoingSessions(int id, CancellationToken cancellationToken)
-            => View(await _bookingService.GetMembersForOngoingBySessionIdAsync(id, cancellationToken));
+        {
+            var result = await _bookingService.GetMembersForOngoingBySessionIdAsync(id, cancellationToken);
+            if (!result.Success)
+            {
+                TempData["ErrorMessage"] = result.Error ?? "Failed to load session members.";
+                return View(Array.Empty<MemberForSessionViewModel>());
+            }
+
+            return View(result.Value ?? Array.Empty<MemberForSessionViewModel>());
+        }
 
         [HttpGet]
         public async Task<IActionResult> Create(int id, CancellationToken cancellationToken)

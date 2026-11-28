@@ -94,34 +94,49 @@ namespace GymManagementSystem.BLL.Services.Classes
             return operationResult;
         }
 
-        public async Task<IEnumerable<SessionViewModel>> GetAllSessionsAsync(CancellationToken cancellationToken = default)
+        public async Task<Result<IEnumerable<SessionViewModel>>> GetAllSessionsAsync(CancellationToken cancellationToken = default)
         {
-            var sessions = await _unitOfWork.Sessions.GetAllSessionsWithTrainerAndCategoryAsync(
-                x => x.EndDate >= DateTime.Now, cancellationToken);
+            try
+            {
+                var sessions = await _unitOfWork.Sessions.GetAllSessionsWithTrainerAndCategoryAsync(
+                    x => x.EndDate >= DateTime.Now, cancellationToken);
 
-            if (!sessions.Any()) return Enumerable.Empty<SessionViewModel>();  // M6: was null!
+                if (!sessions.Any())
+                    return Result<IEnumerable<SessionViewModel>>.Ok(Enumerable.Empty<SessionViewModel>());  // M6: was null!
 
-            var viewModels = _mapper.Map<IEnumerable<SessionViewModel>>(sessions).ToList();
+                var viewModels = _mapper.Map<IEnumerable<SessionViewModel>>(sessions).ToList();
 
-            var sessionIds = viewModels.Select(v => v.Id);
-            var countMap = await _unitOfWork.Sessions.GetBookedCountsBySessionIdsAsync(sessionIds, cancellationToken);  // H1: single batched query
+                var sessionIds = viewModels.Select(v => v.Id);
+                var countMap = await _unitOfWork.Sessions.GetBookedCountsBySessionIdsAsync(sessionIds, cancellationToken);  // H1: single batched query
 
-            foreach (var vm in viewModels)
-                vm.BookedCount = countMap.TryGetValue(vm.Id, out var count) ? count : 0;  // M9: actual booked count
+                foreach (var vm in viewModels)
+                    vm.BookedCount = countMap.TryGetValue(vm.Id, out var count) ? count : 0;  // M9: actual booked count
 
-            return viewModels;
+                return Result<IEnumerable<SessionViewModel>>.Ok(viewModels);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return Result<IEnumerable<SessionViewModel>>.Fail("An unexpected error occurred while loading sessions.");
+            }
         }
 
-        public async Task<IEnumerable<MemberForSessionViewModel>> GetMembersForUpcomingBySessionIdAsync(int sessionId, CancellationToken cancellationToken = default)
-        {
-            var bookings = await _unitOfWork.Bookings.GetBySessionIdAsync(sessionId, cancellationToken);
-            return _mapper.Map<IEnumerable<MemberForSessionViewModel>>(bookings);
-        }
+        public Task<Result<IEnumerable<MemberForSessionViewModel>>> GetMembersForUpcomingBySessionIdAsync(int sessionId, CancellationToken cancellationToken = default)
+            => GetMembersBySessionIdAsync(sessionId, cancellationToken);
 
-        public async Task<IEnumerable<MemberForSessionViewModel>> GetMembersForOngoingBySessionIdAsync(int sessionId, CancellationToken cancellationToken = default)
+        public Task<Result<IEnumerable<MemberForSessionViewModel>>> GetMembersForOngoingBySessionIdAsync(int sessionId, CancellationToken cancellationToken = default)
+            => GetMembersBySessionIdAsync(sessionId, cancellationToken);
+
+        private async Task<Result<IEnumerable<MemberForSessionViewModel>>> GetMembersBySessionIdAsync(int sessionId, CancellationToken cancellationToken)
         {
-            var bookings = await _unitOfWork.Bookings.GetBySessionIdAsync(sessionId, cancellationToken);
-            return _mapper.Map<IEnumerable<MemberForSessionViewModel>>(bookings);
+            try
+            {
+                var bookings = await _unitOfWork.Bookings.GetBySessionIdAsync(sessionId, cancellationToken);
+                return Result<IEnumerable<MemberForSessionViewModel>>.Ok(_mapper.Map<IEnumerable<MemberForSessionViewModel>>(bookings));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return Result<IEnumerable<MemberForSessionViewModel>>.Fail("An unexpected error occurred while loading session members.");
+            }
         }
 
         public async Task<IEnumerable<MemberSelectListViewModel>> GetMembersForDropDownAsync(int sessionId, CancellationToken cancellationToken = default)

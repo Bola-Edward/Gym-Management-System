@@ -1,4 +1,4 @@
-﻿@model IEnumerable<SessionViewModel>
+@model IEnumerable<SessionViewModel>
 @{
     ViewData["Title"] = "Sessions";
     Layout = "~/Views/Shared/_Layout.cshtml";
@@ -69,7 +69,7 @@ else if (TempData["ErrorMessage"] != null)
                                 </div>
                                 <div class="info-item">
                                     <i class="bi bi-people text-primary-color me-2"></i>
-                                    <strong>Capacity:</strong> @session.BookedCount/@session.Capacity slots
+                                    <strong>Capacity:</strong> @(session.Capacity - session.BookedCount)/@session.Capacity slots
                                 </div>
                             </div>
                         </div>

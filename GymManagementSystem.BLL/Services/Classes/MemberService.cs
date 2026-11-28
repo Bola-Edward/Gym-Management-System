@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using GymManagementSystem.BLL.Attachments;
 using GymManagementSystem.BLL.Common;
 using GymManagementSystem.BLL.Services.Interfaces;
@@ -126,7 +126,7 @@ namespace GymManagementSystem.BLL.Services.Classes
 
         public async Task<Result> UpdateAsync(int id, EditMemberViewModel model, CancellationToken cancellationToken = default)
         {
-            var member = await _unitOfWork.Members.GetByIdAsync(id, cancellationToken);
+            var member = await _unitOfWork.Members.GetByIdAsync(id, cancellationToken, trackChanges: true);
             if (member is null) return Result.Fail("Member not found.", ResultKind.NotFound);
 
             if (await _unitOfWork.Members.AnyAsync(m => m.Email == model.Email && m.Id != id, cancellationToken))
@@ -158,7 +158,6 @@ namespace GymManagementSystem.BLL.Services.Classes
             _mapper.Map(model, member);
             member.UpdatedAt = DateTime.UtcNow;
 
-            _unitOfWork.Members.Update(member);
             var result = await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             if (result > 0 && !string.IsNullOrEmpty(oldImagePath))
@@ -171,10 +170,10 @@ namespace GymManagementSystem.BLL.Services.Classes
 
         public async Task<Result> RemoveAsync(int id, CancellationToken cancellationToken = default)
         {
-            var member = await _unitOfWork.Members.GetByIdAsync(id, cancellationToken);
+            var member = await _unitOfWork.Members.GetByIdAsync(id, cancellationToken, trackChanges: true, m => m.HealthRecord);
             if (member is null) return Result.Fail("Member not found.", ResultKind.NotFound);
 
-            var hasFutureSessions = await _unitOfWork.Bookings.AnyAsync(b => b.MemberId == id && b.Session.StartDate > DateTime.UtcNow);
+            var hasFutureSessions = await _unitOfWork.Bookings.AnyAsync(b => b.MemberId == id && b.Session.StartDate > DateTime.UtcNow, cancellationToken);
 
             if (hasFutureSessions)
                 return Result.Fail("Cannot remove member because they have active future bookings.", ResultKind.Conflict);

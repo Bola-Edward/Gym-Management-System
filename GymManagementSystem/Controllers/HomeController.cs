@@ -1,4 +1,5 @@
 using GymManagementSystem.BLL.Services.Interfaces;
+using GymManagementSystem.BLL.ViewModels.HomeViewModels;
 using GymManagementSystem.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,7 +20,13 @@ namespace GymManagementSystem.Controllers
         public async Task<IActionResult> Index(CancellationToken cancellationToken = default)
         {
             var dashboardData = await _dashboardService.GetDashboardDataAsync(cancellationToken);
-            return View(dashboardData.Value);
+            if (!dashboardData.Success)
+            {
+                TempData["ErrorMessage"] = dashboardData.Error ?? "Failed to load dashboard data.";
+                return View(new HomeDashboardViewModel());
+            }
+
+            return View(dashboardData.Value ?? new HomeDashboardViewModel());
         }
 
     }

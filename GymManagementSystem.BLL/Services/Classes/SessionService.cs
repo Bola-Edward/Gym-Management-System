@@ -110,25 +110,26 @@ namespace GymManagementSystem.BLL.Services.Classes
             return _mapper.Map<IEnumerable<CategorySelectViewModel>>(categories);
         }
 
-        public async Task<EditSessionViewModel?> GetSessionToUpdateAsync(int sessionId, CancellationToken cancellationToken = default)
+        public async Task<Result<EditSessionViewModel>> GetSessionToUpdateAsync(int sessionId, CancellationToken cancellationToken = default)
         {
             var session = await _unitOfWork.Sessions.GetByIdAsync(sessionId, cancellationToken);
-            if (session is null) return null;
-            if (!await IsSessionValidForUpdatingAsync(session, cancellationToken)) return null;
-            return _mapper.Map<EditSessionViewModel>(session);
-        }
+            if (session is null)
+                return Result<EditSessionViewModel>.NotFound("Session not found.");
 
-        private async Task<bool> IsSessionValidForUpdatingAsync(Session session, CancellationToken cancellationToken = default)
-        {
-            if (session.StartDate <= DateTime.Now) return false;
+            if (session.StartDate <= DateTime.Now)
+                return Result<EditSessionViewModel>.Fail("Cannot edit a session that has already started.");
+
             var booked = await _unitOfWork.Sessions.GetCountOfBookedSlotsAsync(session.Id, cancellationToken);
-            return booked == 0;
+            if (booked > 0)
+                return Result<EditSessionViewModel>.Fail("Cannot edit a session that already has bookings.");
+
+            return Result<EditSessionViewModel>.Ok(_mapper.Map<EditSessionViewModel>(session));
         }
 
         public async Task<Result> UpdateSessionAsync(int id, EditSessionViewModel model, CancellationToken cancellationToken = default)
         {
             var sessionRepo = _unitOfWork.Sessions;
-            var session = await sessionRepo.GetByIdAsync(id, cancellationToken);
+            var session = await sessionRepo.GetByIdAsync(id, cancellationToken, trackChanges: true);
 
             if (session is null)
                 return Result.NotFound("Session not found.");
@@ -167,7 +168,6 @@ namespace GymManagementSystem.BLL.Services.Classes
             _mapper.Map(model, session);
             session.UpdatedAt = DateTime.UtcNow;  // M5: audit timestamp -> UTC
 
-            sessionRepo.Update(session);
             var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             return affectedRows > 0 ? Result.Ok() : Result.Fail("Failed to update session.");

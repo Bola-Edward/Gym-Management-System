@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using GymManagementSystem.BLL.ViewModels.MemberViewModels;
 using GymManagementSystem.DAL.Models;
 using GymManagementSystem.DAL.Models.ValueObjects;
@@ -54,14 +54,11 @@ namespace GymManagementSystem.BLL.Mapping
                 {
                     if (dest.Address == null) dest.Address = new Address();
                 })
+                .ForMember(dest => dest.Id, opt => opt.Ignore())
+                .ForMember(dest => dest.Photo, opt => opt.Ignore())
                 .ForPath(dest => dest.Address.Street, opt => opt.MapFrom(src => src.Street))
                 .ForPath(dest => dest.Address.City, opt => opt.MapFrom(src => src.City))
-                .ForPath(dest => dest.Address.BuildingNumber, opt => opt.MapFrom(src => src.BuildingNumber))
-                .ForPath(dest => dest.Photo, opt => opt.MapFrom(src => src.Photo));
-
-
-            CreateMap<EditMemberViewModel, Member>()
-                .ForMember(dest => dest.Photo, opt => opt.Ignore());
+                .ForPath(dest => dest.Address.BuildingNumber, opt => opt.MapFrom(src => src.BuildingNumber));
 
 
             CreateMap<HealthRecord, HealthRecordViewModel>()

@@ -17,7 +17,16 @@ namespace GymManagementSystem.PL.Controllers
         }
 
         public async Task<IActionResult> Index(CancellationToken cancellationToken)
-            => View(await _membershipService.GetAllMembershipsAsync(cancellationToken));
+        {
+            var result = await _membershipService.GetAllMembershipsAsync(cancellationToken);
+            if (!result.Success)
+            {
+                TempData["ErrorMessage"] = result.Error ?? "Failed to load memberships.";
+                return View(Array.Empty<MemberShipViewModel>());
+            }
+
+            return View(result.Value ?? Array.Empty<MemberShipViewModel>());
+        }
 
         [HttpGet]
         public async Task<IActionResult> Create(CancellationToken cancellationToken)

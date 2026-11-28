@@ -79,15 +79,15 @@ namespace GymManagementSystem.PL.Controllers
         [HttpGet]
         public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
         {
-            var session = await _sessionService.GetSessionToUpdateAsync(id, cancellationToken);
-            if (session is null)
+            var result = await _sessionService.GetSessionToUpdateAsync(id, cancellationToken);
+            if (!result.Success)
             {
-                TempData["ErrorMessage"] = "Session cannot be edited (not found, already started, or has bookings).";
+                TempData["ErrorMessage"] = result.Error;
                 return RedirectToAction(nameof(Index));
             }
 
             await PopulateDropdownsAsync(cancellationToken);
-            return View(session);
+            return View(result.Value);
         }
 
         [HttpPost]

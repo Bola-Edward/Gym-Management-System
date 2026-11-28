@@ -69,7 +69,7 @@ namespace GymManagementSystem.BLL.Services.Classes
 
         public async Task<Result> UpdateTrainerDetailsAsync(int trainerId, EditTrainerViewModel model, CancellationToken cancellationToken = default)
         {
-            var trainer = await _unitOfWork.Trainers.GetByIdAsync(trainerId, cancellationToken);
+            var trainer = await _unitOfWork.Trainers.GetByIdAsync(trainerId, cancellationToken, trackChanges: true);
             if (trainer is null)
                 return Result.Fail("Trainer not found.", ResultKind.NotFound);
 
@@ -80,7 +80,6 @@ namespace GymManagementSystem.BLL.Services.Classes
             _mapper.Map(model, trainer);
             trainer.UpdatedAt = DateTime.UtcNow;
 
-            _unitOfWork.Trainers.Update(trainer);
             var result = await _unitOfWork.SaveChangesAsync(cancellationToken);
             return result > 0 ? Result.Ok() : Result.Fail("No changes were saved.", ResultKind.Conflict);
         }

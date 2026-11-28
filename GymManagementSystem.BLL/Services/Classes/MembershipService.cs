@@ -58,12 +58,19 @@ namespace GymManagementSystem.BLL.Services.Classes
             return result > 0 ? Result.Ok() : Result.Fail("Failed To Delete Membership");
         }
 
-        public async Task<IEnumerable<MemberShipViewModel>> GetAllMembershipsAsync(CancellationToken cancellationToken = default)
+        public async Task<Result<IEnumerable<MemberShipViewModel>>> GetAllMembershipsAsync(CancellationToken cancellationToken = default)
         {
-            var memberships = await _unitOfWork.Memberships
-                .GetAllMembershipsWithMemberAndPlanAsync(m => m.EndDate > DateTime.UtcNow, cancellationToken);  // M5: UTC
+            try
+            {
+                var memberships = await _unitOfWork.Memberships
+                    .GetAllMembershipsWithMemberAndPlanAsync(m => m.EndDate > DateTime.UtcNow, cancellationToken);  // M5: UTC
 
-            return _mapper.Map<IEnumerable<MemberShipViewModel>>(memberships);
+                return Result<IEnumerable<MemberShipViewModel>>.Ok(_mapper.Map<IEnumerable<MemberShipViewModel>>(memberships));
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return Result<IEnumerable<MemberShipViewModel>>.Fail("An unexpected error occurred while loading memberships.");
+            }
         }
 
         public async Task<IEnumerable<PlanSelectListViewModel>> GetPlansForDropDownAsync(CancellationToken cancellationToken = default)
