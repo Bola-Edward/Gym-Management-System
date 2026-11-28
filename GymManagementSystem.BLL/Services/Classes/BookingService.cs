@@ -32,7 +32,7 @@ namespace GymManagementSystem.BLL.Services.Classes
             if (session.StartDate <= DateTime.Now)
                 return Result.Fail("Cannot cancel a booking for a session that has already started.");
 
-            var booking = await _unitOfWork.Bookings.FindAsync(b => b.SessionId == sessionId && b.MemberId == memberId, cancellationToken);
+            var booking = await _unitOfWork.Bookings.FindAsync(b => b.SessionId == sessionId && b.MemberId == memberId, cancellationToken, trackChanges: true);
             if (booking is null) return Result.NotFound("Booking not found.");
 
             await _unitOfWork.Bookings.SoftDeleteAsync(booking, cancellationToken);
@@ -43,7 +43,7 @@ namespace GymManagementSystem.BLL.Services.Classes
 
         public async Task<Result> MarkAttendedAsync(int memberId, int sessionId, CancellationToken cancellationToken = default)
         {
-            var booking = await _unitOfWork.Bookings.FindAsync(b => b.MemberId == memberId && b.SessionId == sessionId, cancellationToken);
+            var booking = await _unitOfWork.Bookings.FindAsync(b => b.MemberId == memberId && b.SessionId == sessionId, cancellationToken, trackChanges: true);
             if (booking is null) return Result.NotFound("Booking not found.");
 
             booking.IsAttended = true;

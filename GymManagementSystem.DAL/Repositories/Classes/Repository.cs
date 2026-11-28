@@ -57,10 +57,16 @@ namespace GymManagementSystem.DAL.Repositories.Classes
         }
 
 
-        public async Task<TEntity?> FindAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default)
+        public async Task<TEntity?> FindAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default, bool trackChanges = false)
         {
-            return await _dbSet.FirstOrDefaultAsync(predicate, cancellationToken);
+            var query = _dbSet.AsQueryable();
 
+            if (!trackChanges)
+            {
+                query = query.AsNoTracking();
+            }
+
+            return await query.FirstOrDefaultAsync(predicate, cancellationToken);
         }
 
 

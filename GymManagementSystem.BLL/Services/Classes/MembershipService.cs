@@ -47,8 +47,9 @@ namespace GymManagementSystem.BLL.Services.Classes
         public async Task<Result> DeleteActiveMembershipAsync(int memberId, CancellationToken cancellationToken = default)
         {
             var active = await _unitOfWork.Memberships.FindAsync(
-            m => m.MemberId == memberId && m.EndDate > DateTime.UtcNow,  // M5: UTC
-            cancellationToken);
+                m => m.MemberId == memberId && m.EndDate > DateTime.UtcNow,  // M5: UTC
+                cancellationToken,
+                trackChanges: true);
 
             if (active is null) return Result.NotFound("No active membership for this member.");
 

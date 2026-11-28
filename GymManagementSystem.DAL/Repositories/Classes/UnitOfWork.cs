@@ -77,6 +77,8 @@ namespace GymManagementSystem.DAL.Repositories.Classes
             {
                 await _dbContext.DisposeAsync();
             }
+
+            GC.SuppressFinalize(this);
         }
     }
 }

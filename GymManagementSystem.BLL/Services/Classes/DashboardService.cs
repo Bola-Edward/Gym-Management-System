@@ -1,17 +1,20 @@
-﻿using GymManagementSystem.BLL.Common;
+using GymManagementSystem.BLL.Common;
 using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.HomeViewModels;
 using GymManagementSystem.DAL.Repositories.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace GymManagementSystem.BLL.Services.Classes
 {
     public class DashboardService : IDashboardService
     {
         private readonly IUnitOfWork _unitOfWork;
+        private readonly ILogger<DashboardService> _logger;
 
-        public DashboardService(IUnitOfWork unitOfWork)
+        public DashboardService(IUnitOfWork unitOfWork, ILogger<DashboardService> logger)
         {
             _unitOfWork = unitOfWork;
+            _logger = logger;
         }
 
         public async Task<Result<HomeDashboardViewModel>> GetDashboardDataAsync(CancellationToken cancellationToken = default)
@@ -45,6 +48,7 @@ namespace GymManagementSystem.BLL.Services.Classes
             }
             catch (Exception ex)
             {
+                _logger.LogError(ex, "An unexpected error occurred while loading dashboard statistics.");
                 return Result<HomeDashboardViewModel>.Fail("An unexpected error occurred while loading dashboard statistics.");
             }
         }

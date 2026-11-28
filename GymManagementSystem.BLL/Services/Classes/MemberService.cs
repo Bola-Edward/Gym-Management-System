@@ -111,8 +111,8 @@ namespace GymManagementSystem.BLL.Services.Classes
             member.JoinDate = DateOnly.FromDateTime(DateTime.UtcNow);
 
 
-            await _unitOfWork.Members.AddAsync(member);
-            var rowsAffected = await _unitOfWork.SaveChangesAsync();
+            await _unitOfWork.Members.AddAsync(member, ct);
+            var rowsAffected = await _unitOfWork.SaveChangesAsync(ct);
 
 
             if (rowsAffected <= 0 && imageStoragePath != null)

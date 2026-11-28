@@ -17,7 +17,7 @@ namespace GymManagementSystem.DAL.Repositories.Interfaces
 
         Task<TEntity?> GetByIdIncludedDeletedAsync(int id, CancellationToken cancellation = default);
 
-        Task<TEntity?> FindAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default);
+        Task<TEntity?> FindAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default, bool trackChanges = false);
 
         Task<bool> ExistsAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellation = default);
 
