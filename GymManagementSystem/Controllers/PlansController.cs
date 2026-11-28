@@ -1,13 +1,15 @@
-﻿using GymManagementSystem.BLL.Services.Interfaces;
+using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.PlanViewModels;
 using GymManagementSystem.DAL.Repositories;
 using GymManagementSystem.Data.Contexts;
 using GymManagementSystem.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace GymManagementSystem.Controllers
 {
+    [Authorize(Roles = "Admin,SuperAdmin")]
     public class PlansController : Controller
     {
         private readonly IPlanService _planService;

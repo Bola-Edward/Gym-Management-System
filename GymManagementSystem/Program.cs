@@ -5,6 +5,7 @@ using GymManagementSystem.DAL.Interceptors;
 using GymManagementSystem.Data.Contexts;
 using GymManagementSystem.Data.Seeder;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace GymManagementSystem
@@ -17,7 +18,11 @@ namespace GymManagementSystem
 
             #region Services Registration
 
-            builder.Services.AddControllersWithViews();
+            builder.Services.AddControllersWithViews(options =>
+            {
+                // Global CSRF protection: all non-GET requests require a valid antiforgery token
+                options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+            });
 
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
                 ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");

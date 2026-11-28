@@ -1,10 +1,12 @@
-﻿using GymManagementSystem.BLL.Services.Interfaces;
+using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.MembershipViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace GymManagementSystem.PL.Controllers
 {
+    [Authorize(Roles = "Admin,SuperAdmin")]
     public class MembershipsController : Controller
     {
         private readonly IMembershipService _membershipService;
@@ -25,6 +27,7 @@ namespace GymManagementSystem.PL.Controllers
         }
 
         [HttpPost]
+        [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(CreateMemberShipViewModel model, CancellationToken cancellationToken)
         {
             if (!ModelState.IsValid)

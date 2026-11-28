@@ -1,8 +1,9 @@
-﻿using GymManagementSystem.DAL.Data.Identity;
+using GymManagementSystem.DAL.Data.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace GymManagementSystem.DAL.Data.Seeder
@@ -13,9 +14,8 @@ namespace GymManagementSystem.DAL.Data.Seeder
             RoleManager<ApplicationRole> roleManager,
             IConfiguration configuration)
         {
-
-
-            if (await roleManager.RoleExistsAsync(IdentityRoleNames.SuperAdmin) == false)
+            // ── Roles ─────────────────────────────────────────────────────────────
+            if (!await roleManager.RoleExistsAsync(IdentityRoleNames.SuperAdmin))
             {
                 var superAdminRole = new ApplicationRole
                 {
@@ -24,16 +24,16 @@ namespace GymManagementSystem.DAL.Data.Seeder
                     Id = Guid.NewGuid()
                 };
 
-                var result = roleManager.CreateAsync(superAdminRole);
-                if (!result.Result.Succeeded)
+                // FIX H4: was not awaited (used .Result), risking deadlocks and
+                //          non-deterministic role creation order.
+                var result = await roleManager.CreateAsync(superAdminRole);
+                if (!result.Succeeded)
                 {
                     throw new Exception("Failed to create SuperAdmin role");
                 }
             }
 
-
-
-            if (await roleManager.RoleExistsAsync(IdentityRoleNames.Admin) == false)
+            if (!await roleManager.RoleExistsAsync(IdentityRoleNames.Admin))
             {
                 var adminRole = new ApplicationRole
                 {
@@ -48,11 +48,23 @@ namespace GymManagementSystem.DAL.Data.Seeder
                 }
             }
 
+            // ── SuperAdmin user ────────────────────────────────────────────────────
+            // FIX C4: Read from the correct flat config keys (IdentitySeed:SuperAdminEmail,
+            //         IdentitySeed:SuperAdminPassword) instead of the wrong nested path
+            //         (IdentitySeed:SuperAdmin:Email) that caused the hardcoded fallbacks
+            //         to be used unconditionally.
+            //         No hardcoded fallback passwords — if credentials are absent, seeding
+            //         is skipped and a warning is written to the console.
+            var superAdminEmail = configuration["IdentitySeed:SuperAdminEmail"];
+            var superAdminPassword = configuration["IdentitySeed:SuperAdminPassword"];
 
-            var superAdminEmail = configuration["IdentitySeed:SuperAdmin:Email"] ?? "superadmin@gym.com";
-            var superAdminPassword = configuration["IdentitySeed:SuperAdmin:Password"] ?? "SuperAdmin@123";
-
-            if (await userManager.FindByEmailAsync(superAdminEmail) == null)
+            if (string.IsNullOrWhiteSpace(superAdminEmail) || string.IsNullOrWhiteSpace(superAdminPassword))
+            {
+                Console.WriteLine("[WARN] IdentitySeed:SuperAdminEmail or IdentitySeed:SuperAdminPassword " +
+                                  "is not configured. Skipping SuperAdmin user seeding. " +
+                                  "Set these values via environment variables or user-secrets.");
+            }
+            else if (await userManager.FindByEmailAsync(superAdminEmail) == null)
             {
                 var superAdminUser = new ApplicationUser
                 {
@@ -63,28 +75,33 @@ namespace GymManagementSystem.DAL.Data.Seeder
                     EmailConfirmed = true,
                     PhoneNumberConfirmed = true,
                     SecurityStamp = Guid.NewGuid().ToString()
-
                 };
 
                 var createResult = await userManager.CreateAsync(superAdminUser, superAdminPassword);
 
-                if (!await userManager.IsInRoleAsync(superAdminUser, IdentityRoleNames.SuperAdmin) && createResult.Succeeded)
+                if (createResult.Succeeded &&
+                    !await userManager.IsInRoleAsync(superAdminUser, IdentityRoleNames.SuperAdmin))
                 {
-
                     await userManager.AddToRoleAsync(superAdminUser, IdentityRoleNames.SuperAdmin);
-
-                    if (!createResult.Succeeded)
-                    {
-                        throw new Exception("Failed to add SuperAdmin to role");
-                    }
+                }
+                else if (!createResult.Succeeded)
+                {
+                    throw new Exception(
+                        $"Failed to create SuperAdmin user: {string.Join(", ", createResult.Errors.Select(e => e.Description))}");
                 }
             }
 
+            // ── Admin user ─────────────────────────────────────────────────────────
+            var adminEmail = configuration["IdentitySeed:AdminEmail"];
+            var adminPassword = configuration["IdentitySeed:AdminPassword"];
 
-            var adminEmail = configuration["IdentitySeed:Admin:Email"] ?? "admin@gym.com";
-            var adminPassword = configuration["IdentitySeed:Admin:Password"] ?? "Admin@123";
-
-            if (await userManager.FindByEmailAsync(adminEmail) == null)
+            if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))
+            {
+                Console.WriteLine("[WARN] IdentitySeed:AdminEmail or IdentitySeed:AdminPassword " +
+                                  "is not configured. Skipping Admin user seeding. " +
+                                  "Set these values via environment variables or user-secrets.");
+            }
+            else if (await userManager.FindByEmailAsync(adminEmail) == null)
             {
                 var adminUser = new ApplicationUser
                 {
@@ -95,24 +112,20 @@ namespace GymManagementSystem.DAL.Data.Seeder
                     EmailConfirmed = true,
                     PhoneNumberConfirmed = true,
                     SecurityStamp = Guid.NewGuid().ToString()
-
                 };
 
                 var createResult = await userManager.CreateAsync(adminUser, adminPassword);
 
-
-
-                if (!await userManager.IsInRoleAsync(adminUser, IdentityRoleNames.Admin) && createResult.Succeeded)
+                if (createResult.Succeeded &&
+                    !await userManager.IsInRoleAsync(adminUser, IdentityRoleNames.Admin))
                 {
-
                     await userManager.AddToRoleAsync(adminUser, IdentityRoleNames.Admin);
-
-                    if (!createResult.Succeeded)
-                    {
-                        throw new Exception("Failed to add Admin to role");
-                    }
                 }
-
+                else if (!createResult.Succeeded)
+                {
+                    throw new Exception(
+                        $"Failed to create Admin user: {string.Join(", ", createResult.Errors.Select(e => e.Description))}");
+                }
             }
 
         }

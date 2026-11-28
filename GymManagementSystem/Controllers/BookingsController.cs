@@ -1,10 +1,12 @@
-﻿using GymManagementSystem.BLL.Services.Interfaces;
+using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.BookingViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 
 namespace GymManagementSystem.PL.Controllers
 {
+    [Authorize(Roles = "Admin,SuperAdmin")]
     public class BookingsController : Controller
     {
         private readonly IBookingService _bookingService;
