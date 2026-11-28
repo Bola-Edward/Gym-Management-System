@@ -1,4 +1,4 @@
-﻿using GymManagementSystem.DAL.Models;
+using GymManagementSystem.DAL.Models;
 using GymManagementSystem.DAL.Repositories.Interfaces;
 using GymManagementSystem.Data.Contexts;
 using Microsoft.EntityFrameworkCore;
@@ -83,11 +83,6 @@ namespace GymManagementSystem.DAL.Repositories.Classes
             await Task.CompletedTask;
         }
 
-
-        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-        {
-            return _dbContext.SaveChangesAsync(cancellationToken);
-        }
 
         public Task<bool> AnyAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken cancellationToken = default)
         {

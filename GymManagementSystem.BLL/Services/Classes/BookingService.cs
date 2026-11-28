@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using GymManagementSystem.BLL.Common;
 using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.BookingViewModels;
@@ -8,6 +8,7 @@ using GymManagementSystem.DAL.Models;
 using GymManagementSystem.DAL.Repositories.Interfaces;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace GymManagementSystem.BLL.Services.Classes
@@ -22,6 +23,7 @@ namespace GymManagementSystem.BLL.Services.Classes
             _unitOfWork = unitOfWork;
             _mapper = mapper;
         }
+
         public async Task<Result> CancelBookingAsync(int memberId, int sessionId, CancellationToken cancellationToken = default)
         {
             var session = await _unitOfWork.Sessions.GetByIdAsync(sessionId, cancellationToken);
@@ -45,7 +47,7 @@ namespace GymManagementSystem.BLL.Services.Classes
             if (booking is null) return Result.NotFound("Booking not found.");
 
             booking.IsAttended = true;
-            booking.UpdatedAt = DateTime.Now;
+            booking.UpdatedAt = DateTime.UtcNow;  // M5: audit timestamp -> UTC
             _unitOfWork.Bookings.Update(booking);
 
             var result = await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -54,77 +56,79 @@ namespace GymManagementSystem.BLL.Services.Classes
 
         public async Task<Result> CreateNewBookingAsync(CreateBookingViewModel model, CancellationToken cancellationToken = default)
         {
-            var session = await _unitOfWork.Sessions.GetByIdAsync(model.SessionId, cancellationToken);
-            if (session is null) return Result.NotFound("Session not found.");
+            Result operationResult = Result.Ok();
 
-            if (session.StartDate <= DateTime.Now)
-                return Result.Fail("Cannot book a session that has already started.");
+            await _unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                // Load session WITHOUT track-lock first (for initial guard checks)
+                var session = await _unitOfWork.Sessions.GetByIdAsync(model.SessionId, cancellationToken);
+                if (session is null) { operationResult = Result.NotFound("Session not found."); return; }
 
-            var hasActiveMembership = await _unitOfWork.Memberships.AnyAsync(m => m.MemberId == model.MemberId && m.EndDate > DateTime.Now, cancellationToken);
-            if (!hasActiveMembership)
-                return Result.Fail("Member does not have an active membership.");
+                if (session.StartDate <= DateTime.Now)
+                { operationResult = Result.Fail("Cannot book a session that has already started."); return; }
 
-            var alreadyBooked = await _unitOfWork.Bookings
-                .AnyAsync(b => b.SessionId == model.SessionId && b.MemberId == model.MemberId, cancellationToken);
-            if (alreadyBooked)
-                return Result.Fail("Member is already booked for this session.");
+                // Acquire row-level update lock BEFORE counting to prevent race condition (H2)
+                await _unitOfWork.Sessions.LockSessionRowAsync(model.SessionId, cancellationToken);
 
-            var booked = await _unitOfWork.Sessions.GetCountOfBookedSlotsAsync(model.SessionId, cancellationToken);
-            if (booked >= session.Capacity)
-                return Result.Fail("Session is full.");
+                var hasActiveMembership = await _unitOfWork.Memberships.AnyAsync(
+                    m => m.MemberId == model.MemberId && m.EndDate > DateTime.UtcNow, cancellationToken);  // M5: UTC
+                if (!hasActiveMembership)
+                { operationResult = Result.Fail("Member does not have an active membership."); return; }
 
+                var alreadyBooked = await _unitOfWork.Bookings
+                    .AnyAsync(b => b.SessionId == model.SessionId && b.MemberId == model.MemberId, cancellationToken);
+                if (alreadyBooked)
+                { operationResult = Result.Fail("Member is already booked for this session."); return; }
 
-            var bookingEntity = _mapper.Map<Booking>(model);
+                var booked = await _unitOfWork.Sessions.GetCountOfBookedSlotsAsync(model.SessionId, cancellationToken);
+                if (booked >= session.Capacity)
+                { operationResult = Result.Fail("Session is full."); return; }
 
-            await _unitOfWork.Bookings.AddAsync(bookingEntity, cancellationToken);
+                var bookingEntity = _mapper.Map<Booking>(model);
+                await _unitOfWork.Bookings.AddAsync(bookingEntity, cancellationToken);
 
-            var result = await _unitOfWork.SaveChangesAsync(cancellationToken);
-            return result > 0 ? Result.Ok() : Result.Fail("Failed To Book Session");
+                var result = await _unitOfWork.SaveChangesAsync(cancellationToken);
+                if (result <= 0) operationResult = Result.Fail("Failed To Book Session");
+            }, cancellationToken: cancellationToken);
+
+            return operationResult;
         }
 
         public async Task<IEnumerable<SessionViewModel>> GetAllSessionsAsync(CancellationToken cancellationToken = default)
         {
-            var bookings = await _unitOfWork.Sessions.GetAllSessionsWithTrainerAndCategoryAsync(x => x.EndDate >= DateTime.Now);
-            if (!bookings.Any()) return null!;
+            var sessions = await _unitOfWork.Sessions.GetAllSessionsWithTrainerAndCategoryAsync(
+                x => x.EndDate >= DateTime.Now, cancellationToken);
 
-            var MappedSession = _mapper.Map<IEnumerable<SessionViewModel>>(bookings);
-            foreach (var item in MappedSession)
-            {
+            if (!sessions.Any()) return Enumerable.Empty<SessionViewModel>();  // M6: was null!
 
-                item.BookedCount = item.Capacity - await _unitOfWork.Sessions.GetCountOfBookedSlotsAsync(item.Id, cancellationToken);
-            }
-            return MappedSession;
+            var viewModels = _mapper.Map<IEnumerable<SessionViewModel>>(sessions).ToList();
+
+            var sessionIds = viewModels.Select(v => v.Id);
+            var countMap = await _unitOfWork.Sessions.GetBookedCountsBySessionIdsAsync(sessionIds, cancellationToken);  // H1: single batched query
+
+            foreach (var vm in viewModels)
+                vm.BookedCount = countMap.TryGetValue(vm.Id, out var count) ? count : 0;  // M9: actual booked count
+
+            return viewModels;
         }
 
         public async Task<IEnumerable<MemberForSessionViewModel>> GetMembersForUpcomingBySessionIdAsync(int sessionId, CancellationToken cancellationToken = default)
         {
             var bookings = await _unitOfWork.Bookings.GetBySessionIdAsync(sessionId, cancellationToken);
-
-
             return _mapper.Map<IEnumerable<MemberForSessionViewModel>>(bookings);
         }
 
         public async Task<IEnumerable<MemberForSessionViewModel>> GetMembersForOngoingBySessionIdAsync(int sessionId, CancellationToken cancellationToken = default)
         {
             var bookings = await _unitOfWork.Bookings.GetBySessionIdAsync(sessionId, cancellationToken);
-
-
             return _mapper.Map<IEnumerable<MemberForSessionViewModel>>(bookings);
         }
 
         public async Task<IEnumerable<MemberSelectListViewModel>> GetMembersForDropDownAsync(int sessionId, CancellationToken cancellationToken = default)
         {
-            var allBookings = await _unitOfWork.Bookings.GetAllAsync(cancellationToken);
-            var bookedMemberIds = allBookings.Where(x => x.SessionId == sessionId).Select(x => x.MemberId).ToList();
-
-            var allMemberships = await _unitOfWork.Memberships.GetAllIncludingAsync(cancellationToken, m => m.Member);
-
-            var availableMembers = allMemberships
-                .Where(x => x.EndDate > DateTime.Now && !bookedMemberIds.Contains(x.MemberId))
-                .Select(x => x.Member)
-                .ToList();
-
-            return _mapper.Map<IEnumerable<MemberSelectListViewModel>>(availableMembers);
+            // H6: pushed filtering to SQL — no memory loads of full tables
+            var members = await _unitOfWork.Memberships.GetAvailableMembersForSessionAsync(sessionId, cancellationToken);
+            return _mapper.Map<IEnumerable<MemberSelectListViewModel>>(members);
         }
     }
 }

@@ -1,4 +1,4 @@
-﻿using AutoMapper;
+using AutoMapper;
 using GymManagementSystem.BLL.Common;
 using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.MembershipViewModels;
@@ -30,13 +30,13 @@ namespace GymManagementSystem.BLL.Services.Classes
             if (!plan.IsActive) return Result.Fail("Plan is not active.");
 
             var hasActive = await _unitOfWork.Memberships
-                .AnyAsync(m => m.MemberId == model.MemberId && m.EndDate > DateTime.Now, cancellationToken);
+                .AnyAsync(m => m.MemberId == model.MemberId && m.EndDate > DateTime.UtcNow, cancellationToken);  // M5: UTC
             if (hasActive) return Result.Fail("Member already has an active membership.");
 
             var entity = _mapper.Map<MemberShip>(model);
 
-            entity.CreatedAt = DateTime.Now;
-            entity.StartDate = model.StartDate ?? DateTime.Now;
+            entity.CreatedAt = DateTime.UtcNow;  // M5: UTC
+            entity.StartDate = model.StartDate ?? DateTime.UtcNow;  // M5: UTC
             entity.EndDate = entity.StartDate.AddDays(plan.DurationDays);
 
             await _unitOfWork.Memberships.AddAsync(entity, cancellationToken);
@@ -47,7 +47,7 @@ namespace GymManagementSystem.BLL.Services.Classes
         public async Task<Result> DeleteActiveMembershipAsync(int memberId, CancellationToken cancellationToken = default)
         {
             var active = await _unitOfWork.Memberships.FindAsync(
-            m => m.MemberId == memberId && m.EndDate > DateTime.Now,
+            m => m.MemberId == memberId && m.EndDate > DateTime.UtcNow,  // M5: UTC
             cancellationToken);
 
             if (active is null) return Result.NotFound("No active membership for this member.");
@@ -61,7 +61,7 @@ namespace GymManagementSystem.BLL.Services.Classes
         public async Task<IEnumerable<MemberShipViewModel>> GetAllMembershipsAsync(CancellationToken cancellationToken = default)
         {
             var memberships = await _unitOfWork.Memberships
-                .GetAllMembershipsWithMemberAndPlanAsync(m => m.EndDate > DateTime.Now, cancellationToken);
+                .GetAllMembershipsWithMemberAndPlanAsync(m => m.EndDate > DateTime.UtcNow, cancellationToken);  // M5: UTC
 
             return _mapper.Map<IEnumerable<MemberShipViewModel>>(memberships);
         }

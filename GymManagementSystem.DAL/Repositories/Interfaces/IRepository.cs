@@ -1,4 +1,4 @@
-﻿using GymManagementSystem.DAL.Models;
+using GymManagementSystem.DAL.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
@@ -28,8 +28,6 @@ namespace GymManagementSystem.DAL.Repositories.Interfaces
 
         Task SoftDeleteAsync(TEntity entity, CancellationToken cancellationToken = default);
         Task<bool> AnyAsync(Expression<Func<TEntity, bool>> predicate, CancellationToken ct = default);
-
-        Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
         Task<int> CountAsync(Expression<Func<TEntity, bool>>? predicate = null, CancellationToken cancellationToken = default);
     }

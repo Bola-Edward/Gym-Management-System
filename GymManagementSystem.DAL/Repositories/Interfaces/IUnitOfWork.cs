@@ -1,6 +1,7 @@
-﻿using GymManagementSystem.DAL.Models;
+using GymManagementSystem.DAL.Models;
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Text;
 
 namespace GymManagementSystem.DAL.Repositories.Interfaces
@@ -18,5 +19,7 @@ namespace GymManagementSystem.DAL.Repositories.Interfaces
         IRepository<HealthRecord> HealthRecords { get; }
 
         Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+
+        Task ExecuteInTransactionAsync(Func<Task> action, IsolationLevel isolationLevel = IsolationLevel.RepeatableRead, CancellationToken cancellationToken = default);
     }
 }

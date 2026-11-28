@@ -1,9 +1,10 @@
-﻿using GymManagementSystem.DAL.Models;
+using GymManagementSystem.DAL.Models;
 using GymManagementSystem.DAL.Repositories.Interfaces;
 using GymManagementSystem.Data.Contexts;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Linq.Expressions;
 using System.Text;
 
@@ -28,6 +29,19 @@ namespace GymManagementSystem.DAL.Repositories.Classes
             if (predicate is not null) query = query.Where(predicate);
 
             return await query.ToListAsync(cancellationToken);
+        }
+
+        public Task<List<Member>> GetAvailableMembersForSessionAsync(int sessionId, CancellationToken cancellationToken = default)
+        {
+            var now = DateTime.UtcNow;
+            return _dbContext.Memberships
+                .AsNoTracking()
+                .Where(m => m.EndDate > now
+                    && !_dbContext.Bookings.Any(b => b.SessionId == sessionId && b.MemberId == m.MemberId))
+                .Include(m => m.Member)
+                .Select(m => m.Member!)
+                .Distinct()
+                .ToListAsync(cancellationToken);
         }
     }
 }

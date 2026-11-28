@@ -1,10 +1,11 @@
-﻿using AutoMapper;
+using AutoMapper;
 using GymManagementSystem.BLL.Common;
 using GymManagementSystem.BLL.Services.Interfaces;
 using GymManagementSystem.BLL.ViewModels.SessionViewModels;
 using GymManagementSystem.DAL.Enums;
 using GymManagementSystem.DAL.Models;
 using GymManagementSystem.DAL.Repositories.Interfaces;
+using System.Linq;
 
 
 namespace GymManagementSystem.BLL.Services.Classes
@@ -33,15 +34,14 @@ namespace GymManagementSystem.BLL.Services.Classes
             sessions = sessions.OrderByDescending(x => x.StartDate);
 
 
-            var viewModels = _mapper.Map<IEnumerable<SessionViewModel>>(sessions);
+            var viewModels = _mapper.Map<IEnumerable<SessionViewModel>>(sessions).ToList();
 
+            // H1: single batched count query — eliminates N+1
+            var sessionIds = viewModels.Select(v => v.Id);
+            var countMap = await _unitOfWork.Sessions.GetBookedCountsBySessionIdsAsync(sessionIds, cancellationToken);
 
             foreach (var vm in viewModels)
-            {
-                var bookedSlots = await _unitOfWork.Sessions.GetCountOfBookedSlotsAsync(vm.Id, cancellationToken);
-                vm.BookedCount = bookedSlots;
-
-            }
+                vm.BookedCount = countMap.TryGetValue(vm.Id, out var count) ? count : 0;  // M9: actual count
 
             return Result<IEnumerable<SessionViewModel>>.Ok(viewModels);
         }
@@ -165,7 +165,7 @@ namespace GymManagementSystem.BLL.Services.Classes
             }
 
             _mapper.Map(model, session);
-            session.UpdatedAt = DateTime.Now;
+            session.UpdatedAt = DateTime.UtcNow;  // M5: audit timestamp -> UTC
 
             sessionRepo.Update(session);
             var affectedRows = await _unitOfWork.SaveChangesAsync(cancellationToken);

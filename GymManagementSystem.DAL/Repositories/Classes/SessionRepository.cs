@@ -1,9 +1,10 @@
-﻿using GymManagementSystem.DAL.Models;
+using GymManagementSystem.DAL.Models;
 using GymManagementSystem.DAL.Repositories.Interfaces;
 using GymManagementSystem.Data.Contexts;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Linq.Expressions;
 using System.Text;
 
@@ -35,5 +36,18 @@ namespace GymManagementSystem.DAL.Repositories.Classes
 
         public Task<Session?> GetSessionWithTrainerAndCategoryAsync(int sessionId, CancellationToken cancellationToken = default)
             => _dbContext.Sessions.AsNoTracking().Include(s => s.Trainer).Include(s => s.Category).FirstOrDefaultAsync(s => s.Id == sessionId, cancellationToken);
+
+        public Task<Dictionary<int, int>> GetBookedCountsBySessionIdsAsync(IEnumerable<int> sessionIds, CancellationToken cancellationToken = default)
+            => _dbContext.Bookings
+                .AsNoTracking()
+                .Where(b => sessionIds.Contains(b.SessionId))
+                .GroupBy(b => b.SessionId)
+                .Select(g => new { SessionId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.SessionId, x => x.Count, cancellationToken);
+
+        public Task LockSessionRowAsync(int sessionId, CancellationToken cancellationToken = default)
+            => _dbContext.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT 1 FROM Sessions WITH (UPDLOCK, ROWLOCK) WHERE Id = {sessionId}",
+                cancellationToken);
     }
 }
